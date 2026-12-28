@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import React, { useCallback, useEffect, useState } from "react";
+import { useParams, useNavigate, useLocation, Link } from "react-router-dom";
 import {
-  ArrowLeft, ExternalLink, Github, Code2, Star,
-  ChevronRight, Layers, Layout, Globe, Package, Cpu, Code,
+  ArrowLeft, ExternalLink, Github, Code2, Star, ChevronRight, Layers, Layout,
+  Globe, Package, Cpu, Code, Database, Wrench, Terminal, Box, Loader2, AlertCircle,
 } from "lucide-react";
-import Swal from 'sweetalert2';
+import Swal from "sweetalert2";
+import { supabase } from "../supabase";
 
 const TECH_ICONS = {
   React: Globe,
@@ -12,14 +13,65 @@ const TECH_ICONS = {
   Express: Cpu,
   Python: Code,
   Javascript: Code,
+  JavaScript: Code,
   HTML: Code,
   CSS: Code,
+  Supabase: Database,
+  SQL: Database,
+  Firebase: Database,
+  MATLAB: Terminal,
+  ANSYS: Cpu,
+  SolidWorks: Box,
+  AutoCAD: Box,
+  Onshape: Box,
+  "C++": Code,
+  C: Code,
+  LabVIEW: Wrench,
+  Java: Code,
+  Arduino: Wrench,
   default: Package,
 };
 
+// Values copied from the setup SQL are placeholders, not real links.
+const isRealUrl = (value) =>
+  typeof value === "string" &&
+  /^https?:\/\//i.test(value.trim()) &&
+  !value.includes("REPLACE_WITH");
+
+// Features and TechStack are jsonb in the database, but tolerate a JSON string too.
+const toList = (value) => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === "string") {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
+const normaliseProject = (row) => ({
+  ...row,
+  Features: toList(row.Features),
+  TechStack: toList(row.TechStack),
+});
+
+const readCachedProject = (id) => {
+  try {
+    const stored = JSON.parse(localStorage.getItem("projects"));
+    if (!Array.isArray(stored)) return null;
+    const match = stored.find((p) => String(p.id) === String(id));
+    return match ? normaliseProject(match) : null;
+  } catch {
+    return null;
+  }
+};
+
 const TechBadge = ({ tech }) => {
-  const Icon = TECH_ICONS[tech] || TECH_ICONS["default"];
-  
+  const Icon = TECH_ICONS[tech] || TECH_ICONS.default;
+
   return (
     <div className="group relative overflow-hidden px-3 py-2 md:px-4 md:py-2.5 bg-gradient-to-r from-blue-600/10 to-purple-600/10 rounded-xl border border-blue-500/10 hover:border-blue-500/30 transition-all duration-300 cursor-default">
       <div className="absolute inset-0 bg-gradient-to-r from-blue-500/0 to-purple-500/0 group-hover:from-blue-500/10 group-hover:to-purple-500/10 transition-all duration-500" />
@@ -33,103 +85,168 @@ const TechBadge = ({ tech }) => {
   );
 };
 
-const FeatureItem = ({ feature }) => {
-  return (
-    <li className="group flex items-start space-x-3 p-2.5 md:p-3.5 rounded-xl hover:bg-white/5 transition-all duration-300 border border-transparent hover:border-white/10">
-      <div className="relative mt-2">
-        <div className="absolute -inset-1 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-full blur group-hover:opacity-100 opacity-0 transition-opacity duration-300" />
-        <div className="relative w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-gradient-to-r from-blue-400 to-purple-400 group-hover:scale-125 transition-transform duration-300" />
+const FeatureItem = ({ feature }) => (
+  <li className="group flex items-start space-x-3 p-2.5 md:p-3.5 rounded-xl hover:bg-white/5 transition-all duration-300 border border-transparent hover:border-white/10">
+    <div className="relative mt-2">
+      <div className="absolute -inset-1 bg-gradient-to-r from-blue-600/20 to-purple-600/20 rounded-full blur group-hover:opacity-100 opacity-0 transition-opacity duration-300" />
+      <div className="relative w-1.5 h-1.5 md:w-2 md:h-2 rounded-full bg-gradient-to-r from-blue-400 to-purple-400 group-hover:scale-125 transition-transform duration-300" />
+    </div>
+    <span className="text-sm md:text-base text-gray-300 group-hover:text-white transition-colors">
+      {feature}
+    </span>
+  </li>
+);
+
+const ProjectStats = ({ project }) => (
+  <div className="grid grid-cols-2 gap-3 md:gap-4 p-3 md:p-4 bg-[#0a0a1a] rounded-xl overflow-hidden relative">
+    <div className="absolute inset-0 bg-gradient-to-br from-blue-900/20 to-purple-900/20 opacity-50 blur-2xl z-0" />
+
+    <div className="relative z-10 flex items-center space-x-2 md:space-x-3 bg-white/5 p-2 md:p-3 rounded-lg border border-blue-500/20">
+      <div className="bg-blue-500/20 p-1.5 md:p-2 rounded-full">
+        <Code2 className="text-blue-300 w-4 h-4 md:w-6 md:h-6" strokeWidth={1.5} />
       </div>
-      <span className="text-sm md:text-base text-gray-300 group-hover:text-white transition-colors">
-        {feature}
-      </span>
-    </li>
-  );
-};
-
-const ProjectStats = ({ project }) => {
-  const techStackCount = project?.TechStack?.length || 0;
-  const featuresCount = project?.Features?.length || 0;
-
-  return (
-    <div className="grid grid-cols-2 gap-3 md:gap-4 p-3 md:p-4 bg-[#0a0a1a] rounded-xl overflow-hidden relative">
-      <div className="absolute inset-0 bg-gradient-to-br from-blue-900/20 to-purple-900/20 opacity-50 blur-2xl z-0" />
-
-      <div className="relative z-10 flex items-center space-x-2 md:space-x-3 bg-white/5 p-2 md:p-3 rounded-lg border border-blue-500/20 transition-all duration-300 hover:scale-105 hover:border-blue-500/50 hover:shadow-lg">
-        <div className="bg-blue-500/20 p-1.5 md:p-2 rounded-full">
-          <Code2 className="text-blue-300 w-4 h-4 md:w-6 md:h-6" strokeWidth={1.5} />
-        </div>
-        <div className="flex-grow">
-          <div className="text-lg md:text-xl font-semibold text-blue-200">{techStackCount}</div>
-          <div className="text-[10px] md:text-xs text-gray-400">Total Teknologi</div>
-        </div>
-      </div>
-
-      <div className="relative z-10 flex items-center space-x-2 md:space-x-3 bg-white/5 p-2 md:p-3 rounded-lg border border-purple-500/20 transition-all duration-300 hover:scale-105 hover:border-purple-500/50 hover:shadow-lg">
-        <div className="bg-purple-500/20 p-1.5 md:p-2 rounded-full">
-          <Layers className="text-purple-300 w-4 h-4 md:w-6 md:h-6" strokeWidth={1.5} />
-        </div>
-        <div className="flex-grow">
-          <div className="text-lg md:text-xl font-semibold text-purple-200">{featuresCount}</div>
-          <div className="text-[10px] md:text-xs text-gray-400">Fitur Utama</div>
-        </div>
+      <div className="flex-grow">
+        <div className="text-lg md:text-xl font-semibold text-blue-200">{project.TechStack.length}</div>
+        <div className="text-[10px] md:text-xs text-gray-400">Technologies</div>
       </div>
     </div>
-  );
+
+    <div className="relative z-10 flex items-center space-x-2 md:space-x-3 bg-white/5 p-2 md:p-3 rounded-lg border border-purple-500/20">
+      <div className="bg-purple-500/20 p-1.5 md:p-2 rounded-full">
+        <Layers className="text-purple-300 w-4 h-4 md:w-6 md:h-6" strokeWidth={1.5} />
+      </div>
+      <div className="flex-grow">
+        <div className="text-lg md:text-xl font-semibold text-purple-200">{project.Features.length}</div>
+        <div className="text-[10px] md:text-xs text-gray-400">Key features</div>
+      </div>
+    </div>
+  </div>
+);
+
+const showPrivateCodeNotice = () => {
+  Swal.fire({
+    icon: "info",
+    title: "Source code is private",
+    text: "Sorry, the source code for this project is private.",
+    confirmButtonText: "Understood",
+    confirmButtonColor: "#3085d6",
+    background: "#030014",
+    color: "#ffffff",
+  });
 };
 
-const handleGithubClick = (githubLink) => {
-  if (githubLink === 'Private') {
-    Swal.fire({
-      icon: 'info',
-      title: 'Source Code Private',
-      text: 'Maaf, source code untuk proyek ini bersifat privat.',
-      confirmButtonText: 'Mengerti',
-      confirmButtonColor: '#3085d6',
-      background: '#030014',
-      color: '#ffffff'
-    });
-    return false;
-  }
-  return true;
-};
+const StatusScreen = ({ icon, title, message, children }) => (
+  <div className="min-h-screen bg-[#030014] flex items-center justify-center px-6">
+    <div className="text-center space-y-4 max-w-md">
+      {icon}
+      <h2 className="text-xl md:text-3xl font-bold text-white">{title}</h2>
+      {message && <p className="text-gray-400">{message}</p>}
+      {children}
+    </div>
+  </div>
+);
 
 const ProjectDetails = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const [project, setProject] = useState(null);
-  const [isImageLoaded, setIsImageLoaded] = useState(false);
+  const [status, setStatus] = useState("loading"); // loading | ready | notfound | error
+
+  const loadProject = useCallback(async () => {
+    const cached = readCachedProject(id);
+    if (cached) {
+      setProject(cached);
+      setStatus("ready");
+    } else {
+      setProject(null);
+      setStatus("loading");
+    }
+
+    const { data, error } = await supabase
+      .from("projects")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (error) {
+      console.error("Error loading project:", error.message);
+      if (!cached) setStatus("error");
+      return;
+    }
+
+    if (!data) {
+      setProject(null);
+      setStatus("notfound");
+      return;
+    }
+
+    setProject(normaliseProject(data));
+    setStatus("ready");
+  }, [id]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    const storedProjects = JSON.parse(localStorage.getItem("projects")) || [];
-    const selectedProject = storedProjects.find((p) => String(p.id) === id);
-    
-    if (selectedProject) {
-      const enhancedProject = {
-        ...selectedProject,
-        Features: selectedProject.Features || [],
-        TechStack: selectedProject.TechStack || [],
-        Github: selectedProject.Github || 'https://github.com/michelcorp',
-      };
-      setProject(enhancedProject);
-    }
-  }, [id]);
+    loadProject();
+  }, [loadProject]);
 
-  if (!project) {
+  const handleBack = () => {
+    // location.key is "default" when this page was opened directly, so there is nothing to go back to.
+    if (location.key !== "default") {
+      navigate(-1);
+    } else {
+      navigate("/");
+    }
+  };
+
+  if (status === "loading") {
     return (
-      <div className="min-h-screen bg-[#030014] flex items-center justify-center">
-        <div className="text-center space-y-6 animate-fadeIn">
-          <div className="w-16 h-16 md:w-24 md:h-24 mx-auto border-4 border-blue-500/30 border-t-blue-500 rounded-full animate-spin" />
-          <h2 className="text-xl md:text-3xl font-bold text-white">Loading Project...</h2>
-        </div>
-      </div>
+      <StatusScreen
+        icon={<Loader2 className="w-12 h-12 mx-auto text-blue-400 animate-spin" />}
+        title="Loading project..."
+      />
     );
   }
 
+  if (status === "notfound") {
+    return (
+      <StatusScreen
+        icon={<AlertCircle className="w-12 h-12 mx-auto text-yellow-400" />}
+        title="Project not found"
+        message="This project does not exist or is no longer available."
+      >
+        <Link to="/" className="inline-block px-5 py-2.5 rounded-xl bg-white/10 text-white hover:bg-white/20 transition-colors">
+          Back to portfolio
+        </Link>
+      </StatusScreen>
+    );
+  }
+
+  if (status === "error" || !project) {
+    return (
+      <StatusScreen
+        icon={<AlertCircle className="w-12 h-12 mx-auto text-red-400" />}
+        title="Could not load this project"
+        message="Something went wrong while loading the project. Please try again."
+      >
+        <div className="flex justify-center gap-3">
+          <button onClick={loadProject} className="px-5 py-2.5 rounded-xl bg-blue-600/30 text-blue-200 hover:bg-blue-600/50 transition-colors">
+            Try again
+          </button>
+          <Link to="/" className="px-5 py-2.5 rounded-xl bg-white/10 text-white hover:bg-white/20 transition-colors">
+            Back to portfolio
+          </Link>
+        </div>
+      </StatusScreen>
+    );
+  }
+
+  const hasLiveLink = isRealUrl(project.Link);
+  const isPrivateCode = project.Github === "Private";
+  const hasCodeLink = isRealUrl(project.Github);
+
   return (
     <div className="min-h-screen bg-[#030014] px-[2%] sm:px-0 relative overflow-hidden">
-      {/* Background animations remain unchanged */}
       <div className="fixed inset-0">
         <div className="absolute -inset-[10px] opacity-20">
           <div className="absolute top-0 -left-4 w-72 md:w-96 h-72 md:h-96 bg-purple-500 rounded-full mix-blend-multiply filter blur-3xl opacity-70 animate-blob" />
@@ -143,14 +260,14 @@ const ProjectDetails = () => {
         <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 md:py-16">
           <div className="flex items-center space-x-2 md:space-x-4 mb-8 md:mb-12 animate-fadeIn">
             <button
-              onClick={() => navigate(-1)}
+              onClick={handleBack}
               className="group inline-flex items-center space-x-1.5 md:space-x-2 px-3 md:px-5 py-2 md:py-2.5 bg-white/5 backdrop-blur-xl rounded-xl text-white/90 hover:bg-white/10 transition-all duration-300 border border-white/10 hover:border-white/20 text-sm md:text-base"
             >
               <ArrowLeft className="w-4 h-4 md:w-5 md:h-5 group-hover:-translate-x-1 transition-transform" />
               <span>Back</span>
             </button>
             <div className="flex items-center space-x-1 md:space-x-2 text-sm md:text-base text-white/50">
-              <span>Projects</span>
+              <Link to="/" className="hover:text-white/80 transition-colors">Projects</Link>
               <ChevronRight className="w-3 h-3 md:w-4 md:h-4" />
               <span className="text-white/90 truncate">{project.Title}</span>
             </div>
@@ -176,31 +293,46 @@ const ProjectDetails = () => {
 
               <ProjectStats project={project} />
 
-              <div className="flex flex-wrap gap-3 md:gap-4">
-                {/* Action buttons */}
-                <a
-                  href={project.Link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group relative inline-flex items-center space-x-1.5 md:space-x-2 px-4 md:px-8 py-2.5 md:py-4 bg-gradient-to-r from-blue-600/10 to-purple-600/10 hover:from-blue-600/20 hover:to-purple-600/20 text-blue-300 rounded-xl transition-all duration-300 border border-blue-500/20 hover:border-blue-500/40 backdrop-blur-xl overflow-hidden text-sm md:text-base"
-                >
-                  <div className="absolute inset-0 translate-y-[100%] bg-gradient-to-r from-blue-600/10 to-purple-600/10 transition-transform duration-300 group-hover:translate-y-[0%]" />
-                  <ExternalLink className="relative w-4 h-4 md:w-5 md:h-5 group-hover:rotate-12 transition-transform" />
-                  <span className="relative font-medium">Live Demo</span>
-                </a>
+              {(hasLiveLink || hasCodeLink || isPrivateCode) && (
+                <div className="flex flex-wrap gap-3 md:gap-4">
+                  {hasLiveLink && (
+                    <a
+                      href={project.Link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group relative inline-flex items-center space-x-1.5 md:space-x-2 px-4 md:px-8 py-2.5 md:py-4 bg-gradient-to-r from-blue-600/10 to-purple-600/10 hover:from-blue-600/20 hover:to-purple-600/20 text-blue-300 rounded-xl transition-all duration-300 border border-blue-500/20 hover:border-blue-500/40 backdrop-blur-xl overflow-hidden text-sm md:text-base"
+                    >
+                      <div className="absolute inset-0 translate-y-[100%] bg-gradient-to-r from-blue-600/10 to-purple-600/10 transition-transform duration-300 group-hover:translate-y-[0%]" />
+                      <ExternalLink className="relative w-4 h-4 md:w-5 md:h-5 group-hover:rotate-12 transition-transform" />
+                      <span className="relative font-medium">Live Demo</span>
+                    </a>
+                  )}
 
-                <a
-                  href={project.Github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group relative inline-flex items-center space-x-1.5 md:space-x-2 px-4 md:px-8 py-2.5 md:py-4 bg-gradient-to-r from-purple-600/10 to-pink-600/10 hover:from-purple-600/20 hover:to-pink-600/20 text-purple-300 rounded-xl transition-all duration-300 border border-purple-500/20 hover:border-purple-500/40 backdrop-blur-xl overflow-hidden text-sm md:text-base"
-                  onClick={(e) => !handleGithubClick(project.Github) && e.preventDefault()}
-                >
-                  <div className="absolute inset-0 translate-y-[100%] bg-gradient-to-r from-purple-600/10 to-pink-600/10 transition-transform duration-300 group-hover:translate-y-[0%]" />
-                  <Github className="relative w-4 h-4 md:w-5 md:h-5 group-hover:rotate-12 transition-transform" />
-                  <span className="relative font-medium">Github</span>
-                </a>
-              </div>
+                  {hasCodeLink && (
+                    <a
+                      href={project.Github}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group relative inline-flex items-center space-x-1.5 md:space-x-2 px-4 md:px-8 py-2.5 md:py-4 bg-gradient-to-r from-purple-600/10 to-pink-600/10 hover:from-purple-600/20 hover:to-pink-600/20 text-purple-300 rounded-xl transition-all duration-300 border border-purple-500/20 hover:border-purple-500/40 backdrop-blur-xl overflow-hidden text-sm md:text-base"
+                    >
+                      <div className="absolute inset-0 translate-y-[100%] bg-gradient-to-r from-purple-600/10 to-pink-600/10 transition-transform duration-300 group-hover:translate-y-[0%]" />
+                      <Github className="relative w-4 h-4 md:w-5 md:h-5 group-hover:rotate-12 transition-transform" />
+                      <span className="relative font-medium">GitHub</span>
+                    </a>
+                  )}
+
+                  {isPrivateCode && (
+                    <button
+                      type="button"
+                      onClick={showPrivateCodeNotice}
+                      className="group relative inline-flex items-center space-x-1.5 md:space-x-2 px-4 md:px-8 py-2.5 md:py-4 bg-white/5 text-gray-300 rounded-xl border border-white/10 hover:border-white/20 text-sm md:text-base transition-all duration-300"
+                    >
+                      <Github className="w-4 h-4 md:w-5 md:h-5" />
+                      <span className="font-medium">Code is private</span>
+                    </button>
+                  )}
+                </div>
+              )}
 
               <div className="space-y-4 md:space-y-6">
                 <h3 className="text-lg md:text-xl font-semibold text-white/90 mt-[3rem] md:mt-0 flex items-center gap-2 md:gap-3">
@@ -210,7 +342,7 @@ const ProjectDetails = () => {
                 {project.TechStack.length > 0 ? (
                   <div className="flex flex-wrap gap-2 md:gap-3">
                     {project.TechStack.map((tech, index) => (
-                      <TechBadge key={index} tech={tech} />
+                      <TechBadge key={`${tech}-${index}`} tech={tech} />
                     ))}
                   </div>
                 ) : (
@@ -220,19 +352,18 @@ const ProjectDetails = () => {
             </div>
 
             <div className="space-y-6 md:space-y-10 animate-slideInRight">
-              <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-2xl group">
-              
-                <div className="absolute inset-0 bg-gradient-to-t from-[#030014] via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-                <img
-                  src={project.Img}
-                  alt={project.Title}
-                  className="w-full  object-cover transform transition-transform duration-700 will-change-transform group-hover:scale-105"
-                  onLoad={() => setIsImageLoaded(true)}
-                />
-                <div className="absolute inset-0 border-2 border-white/0 group-hover:border-white/10 transition-colors duration-300 rounded-2xl" />
-              </div>
+              {project.Img && !project.Img.includes("REPLACE_WITH") && (
+                <div className="relative rounded-2xl overflow-hidden border border-white/10 shadow-2xl group">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#030014] via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                  <img
+                    src={project.Img}
+                    alt={`${project.Title} preview`}
+                    className="w-full object-cover transform transition-transform duration-700 will-change-transform group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 border-2 border-white/0 group-hover:border-white/10 transition-colors duration-300 rounded-2xl" />
+                </div>
+              )}
 
-              {/* Fitur Utama */}
               <div className="bg-white/[0.02] backdrop-blur-xl rounded-2xl p-8 border border-white/10 space-y-6 hover:border-white/20 transition-colors duration-300 group">
                 <h3 className="text-xl font-semibold text-white/90 flex items-center gap-3">
                   <Star className="w-5 h-5 text-yellow-400 group-hover:rotate-[20deg] transition-transform duration-300" />
@@ -253,66 +384,24 @@ const ProjectDetails = () => {
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         @keyframes blob {
-          0% {
-            transform: translate(0px, 0px) scale(1);
-          }
-          33% {
-            transform: translate(30px, -50px) scale(1.1);
-          }
-          66% {
-            transform: translate(-20px, 20px) scale(0.9);
-          }
-          100% {
-            transform: translate(0px, 0px) scale(1);
-          }
+          0% { transform: translate(0px, 0px) scale(1); }
+          33% { transform: translate(30px, -50px) scale(1.1); }
+          66% { transform: translate(-20px, 20px) scale(0.9); }
+          100% { transform: translate(0px, 0px) scale(1); }
         }
-        .animate-blob {
-          animation: blob 10s infinite;
-        }
-        .animation-delay-2000 {
-          animation-delay: 2s;
-        }
-        .animation-delay-4000 {
-          animation-delay: 4s;
-        }
-        .animate-fadeIn {
-          animation: fadeIn 0.7s ease-out;
-        }
-        .animate-slideInLeft {
-          animation: slideInLeft 0.7s ease-out;
-        }
-        .animate-slideInRight {
-          animation: slideInRight 0.7s ease-out;
-        }
-        @keyframes fadeIn {
-          from {
-            opacity: 0;
-          }
-          to {
-            opacity: 1;
-          }
-        }
-        @keyframes slideInLeft {
-          from {
-            opacity: 0;
-            transform: translateX(-30px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
-        }
-        @keyframes slideInRight {
-          from {
-            opacity: 0;
-            transform: translateX(30px);
-          }
-          to {
-            opacity: 1;
-            transform: translateX(0);
-          }
+        .animate-blob { animation: blob 10s infinite; }
+        .animation-delay-2000 { animation-delay: 2s; }
+        .animation-delay-4000 { animation-delay: 4s; }
+        .animate-fadeIn { animation: fadeIn 0.7s ease-out; }
+        .animate-slideInLeft { animation: slideInLeft 0.7s ease-out; }
+        .animate-slideInRight { animation: slideInRight 0.7s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideInLeft { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+        @media (prefers-reduced-motion: reduce) {
+          .animate-blob, .animate-fadeIn, .animate-slideInLeft, .animate-slideInRight { animation: none; }
         }
       `}</style>
     </div>

@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { Share2, User, Mail, MessageSquare, Send } from "lucide-react";
-import { Link } from "react-router-dom";
 import SocialLinks from "../components/SocialLinks";
 import Komentar from "../components/Commentar";
 import Swal from "sweetalert2";
 import AOS from "aos";
 import "aos/dist/aos.css";
-import axios from "axios";
+
+const CONTACT_EMAIL = "bessalamicheal@gmail.com";
+const FORM_ENDPOINT = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
+const REQUEST_TIMEOUT_MS = 15000;
 
 const ContactPage = () => {
   const [formData, setFormData] = useState({
@@ -15,6 +17,7 @@ const ContactPage = () => {
     message: "",
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   useEffect(() => {
     AOS.init({
@@ -32,77 +35,66 @@ const ContactPage = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setIsSubmitting(true);
+    if (isSubmitting) return;
 
-      Swal.fire({
-      title: 'Sending Message...',
-      html: 'Please wait while we send your message',
-      allowOutsideClick: false,
-      didOpen: () => {
-        Swal.showLoading();
-      }
-    });
+    setIsSubmitting(true);
+    setSubmitError("");
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
     try {
-      // Ganti dengan email Anda di FormSubmit
-      const formSubmitUrl = 'https://formsubmit.co/bessalamicheal@gmail.com';
-      
-      // Siapkan data form untuk FormSubmit
-      const submitData = new FormData();
-      submitData.append('name', formData.name);
-      submitData.append('email', formData.email);
-      submitData.append('message', formData.message);
-      submitData.append('_subject', 'New Message from Portfolio Website');
-      submitData.append('_captcha', 'false'); // Nonaktifkan captcha
-      submitData.append('_template', 'table'); // Format email sebagai tabel
-
-      await axios.post(formSubmitUrl, submitData, {
+      const response = await fetch(FORM_ENDPOINT, {
+        method: "POST",
         headers: {
-          'Content-Type': 'multipart/form-data',
+          "Content-Type": "application/json",
+          Accept: "application/json",
         },
+        body: JSON.stringify({
+          name: formData.name,
+          email: formData.email,
+          message: formData.message,
+          _subject: "New message from portfolio website",
+          _captcha: "false",
+          _template: "table",
+        }),
+        signal: controller.signal,
       });
 
-     
-      Swal.fire({
-        title: 'Success!',
-        text: 'Your message has been sent successfully!',
-        icon: 'success',
-        confirmButtonColor: '#6366f1',
-        timer: 2000,
-        timerProgressBar: true
-      });
+      const result = await response.json().catch(() => null);
+      const accepted = response.ok && result && String(result.success) === "true";
 
-      setFormData({
-        name: "",
-        email: "",
-        message: "",
-      });
-
-    } catch (error) {
-      if (error.request && error.request.status === 0) {
-        Swal.fire({
-          title: 'Berhasil!',
-          text: 'Pesan Anda telah berhasil terkirim!',
-          icon: 'success',
-          confirmButtonColor: '#6366f1',
-          timer: 2000,
-          timerProgressBar: true
-        });
-
-        setFormData({
-          name: "",
-          email: "",
-          message: "",
-        });
-      } else {
-        Swal.fire({
-        title: 'Failed!',
-        text: 'An error occurred. Please try again later.',
-          icon: 'error',
-          confirmButtonColor: '#6366f1'
-        });
+      if (!accepted) {
+        throw new Error(result?.message || `Request failed with status ${response.status}`);
       }
+
+      setFormData({ name: "", email: "", message: "" });
+      Swal.fire({
+        title: "Message sent",
+        text: "Thanks for getting in touch. Your message was accepted for delivery.",
+        icon: "success",
+        confirmButtonColor: "#6366f1",
+        background: "#030014",
+        color: "#ffffff",
+      });
+    } catch (error) {
+      console.error("Contact form error:", error);
+      // Keep what the visitor typed so they can retry or copy it.
+      const message =
+        error.name === "AbortError"
+          ? "The request timed out. Please check your connection and try again."
+          : "Your message could not be sent. Please try again, or email me directly.";
+      setSubmitError(message);
+      Swal.fire({
+        title: "Message not sent",
+        html: `${message}<br/><a href="mailto:${CONTACT_EMAIL}" style="color:#a5b4fc">${CONTACT_EMAIL}</a>`,
+        icon: "error",
+        confirmButtonColor: "#6366f1",
+        background: "#030014",
+        color: "#ffffff",
+      });
     } finally {
+      clearTimeout(timeoutId);
       setIsSubmitting(false);
     }
   };
@@ -143,7 +135,6 @@ const ContactPage = () => {
       >
         <div className="container px-[1%] grid grid-cols-1 sm:grid-cols-1 md:grid-cols-1 lg:grid-cols-[45%_55%] 2xl:grid-cols-[35%_65%] gap-12" >
           <div
-        
             className="bg-white/5 backdrop-blur-xl rounded-3xl shadow-2xl p-5 py-10 sm:p-10 transform transition-all duration-500 hover:shadow-[#6366f1]/10"
           >
             <div className="flex justify-between items-start mb-8">
@@ -158,7 +149,7 @@ const ContactPage = () => {
               <Share2 className="w-10 h-10 text-[#6366f1] opacity-50" />
             </div>
 
-            <form 
+            <form
               onSubmit={handleSubmit}
               className="space-y-6"
             >
@@ -167,8 +158,10 @@ const ContactPage = () => {
                 data-aos-delay="100"
                 className="relative group"
               >
+                <label htmlFor="contact-name" className="sr-only">Your name</label>
                 <User className="absolute left-4 top-4 w-5 h-5 text-gray-400 group-focus-within:text-[#6366f1] transition-colors" />
                 <input
+                  id="contact-name"
                   type="text"
                   name="name"
                   placeholder="Your Name"
@@ -184,8 +177,10 @@ const ContactPage = () => {
                 data-aos-delay="200"
                 className="relative group"
               >
+                <label htmlFor="contact-email" className="sr-only">Your email</label>
                 <Mail className="absolute left-4 top-4 w-5 h-5 text-gray-400 group-focus-within:text-[#6366f1] transition-colors" />
                 <input
+                  id="contact-email"
                   type="email"
                   name="email"
                   placeholder="Your Email"
@@ -201,8 +196,10 @@ const ContactPage = () => {
                 data-aos-delay="300"
                 className="relative group"
               >
+                <label htmlFor="contact-message" className="sr-only">Your message</label>
                 <MessageSquare className="absolute left-4 top-4 w-5 h-5 text-gray-400 group-focus-within:text-[#6366f1] transition-colors" />
                 <textarea
+                  id="contact-message"
                   name="message"
                   placeholder="Your Message"
                   value={formData.message}
@@ -212,6 +209,16 @@ const ContactPage = () => {
                   required
                 />
               </div>
+
+              {submitError && (
+                <p role="alert" className="text-sm text-red-400">
+                  {submitError}{" "}
+                  <a href={`mailto:${CONTACT_EMAIL}`} className="underline text-indigo-300">
+                    {CONTACT_EMAIL}
+                  </a>
+                </p>
+              )}
+
               <button
                 data-aos="fade-up"
                 data-aos-delay="400"
