@@ -1,0 +1,26 @@
+/* Additional light-theme rules (loaded after index.css). */
+
+/* Pop-ups (SweetAlert2) */
+html .swal2-popup {
+	background: #ffffff !important;
+	color: #1d1d1f !important;
+	border-radius: 18px;
+	box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+}
+html .swal2-title,
+html .swal2-html-container { color: #1d1d1f !important; }
+html .swal2-html-container a { color: #0066cc !important; }
+
+/* Text colours that were too pale on a white page */
+html .text-red-400 { color: #d70015; }
+html .text-indigo-200,
+html .text-indigo-300,
+html .text-indigo-400 { color: #0066cc; }
+html ::placeholder { color: #8e8e93; opacity: 1; }
+
+/* Dark image-hover fade on the project page becomes a light fade */
+html .from-\[\#030014\] {
+	--tw-gradient-from: rgba(255, 255, 255, 0.85);
+	--tw-gradient-to: rgba(255, 255, 255, 0);
+	--tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
