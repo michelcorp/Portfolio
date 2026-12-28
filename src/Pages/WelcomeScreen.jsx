@@ -4,6 +4,8 @@ import { Code2, Github, Globe, User } from 'lucide-react';
 import AOS from 'aos';
 import 'aos/dist/aos.css';
 
+const TYPING_INTERVAL_MS = 290;
+
 const TypewriterEffect = ({ text }) => {
   const [displayText, setDisplayText] = useState('');
 
@@ -16,7 +18,7 @@ const TypewriterEffect = ({ text }) => {
       } else {
         clearInterval(timer);
       }
-    }, 120);
+    }, TYPING_INTERVAL_MS);
 
     return () => clearInterval(timer);
   }, [text]);
@@ -144,7 +146,7 @@ const WelcomeScreen = ({ onLoadingComplete }) => {
                 </h1>
               </motion.div>
 
-              {/* Website Link */}
+              {/* Website Link: plain dark text, no gradient clipping, so no box can appear */}
               <motion.div
                 className="text-center"
                 variants={childVariants}
@@ -159,8 +161,8 @@ const WelcomeScreen = ({ onLoadingComplete }) => {
                 >
                   <div className="absolute inset-0 bg-gradient-to-r from-indigo-600/20 to-purple-600/20 rounded-full blur-md group-hover:blur-lg transition-all duration-300" />
                   <div className="relative flex items-center gap-2 text-base sm:text-xl md:text-2xl">
-                    <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600" />
-                    <span className="bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                    <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-[#424245]" />
+                    <span className="font-medium text-[#1d1d1f]">
                       <TypewriterEffect text="michelcorp.github.io/portofolio_v5" />
                     </span>
                   </div>
