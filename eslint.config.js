@@ -43,4 +43,9 @@ export default [
       ],
     },
   },
+  {
+    // Config files run in Node, not the browser, so they may use process.
+    files: ['vite.config.js', 'eslint.config.js'],
+    languageOptions: { globals: globals.node },
+  },
 ]
