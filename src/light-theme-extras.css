@@ -24,3 +24,8 @@ html .from-\[\#030014\] {
 	--tw-gradient-to: rgba(255, 255, 255, 0);
 	--tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
 }
+
+/* Nested spans inside a gradient-clipped heading (such as the typewriter on the welcome screen)
+   must not paint a background, or they show as a solid box. */
+html .bg-clip-text > span:not([style]) { background-image: none !important; }
+html .bg-clip-text > span:not([style]) > span { background-image: none !important; }
