@@ -1,8 +1,5 @@
 import React, { useEffect, useState, useCallback } from "react";
-
-import { supabase } from "../supabase"; 
-
-import PropTypes from "prop-types";
+import { supabase } from "../supabase";
 import SwipeableViews from "react-swipeable-views";
 import { useTheme } from "@mui/material/styles";
 import AppBar from "@mui/material/AppBar";
@@ -15,8 +12,7 @@ import TechStackIcon from "../components/TechStackIcon";
 import AOS from "aos";
 import "aos/dist/aos.css";
 import Certificate from "../components/Certificate";
-import { Code, Award, Boxes } from "lucide-react";
-
+import { Code, Award, Boxes, Loader2 } from "lucide-react";
 
 const ToggleButton = ({ onClick, isShowingMore }) => (
   <button
@@ -70,7 +66,6 @@ const ToggleButton = ({ onClick, isShowingMore }) => (
   </button>
 );
 
-
 function TabPanel({ children, value, index, ...other }) {
   return (
     <div
@@ -89,12 +84,6 @@ function TabPanel({ children, value, index, ...other }) {
   );
 }
 
-TabPanel.propTypes = {
-  children: PropTypes.node,
-  index: PropTypes.number.isRequired,
-  value: PropTypes.number.isRequired,
-};
-
 function a11yProps(index) {
   return {
     id: `full-width-tab-${index}`,
@@ -102,7 +91,7 @@ function a11yProps(index) {
   };
 }
 
-// Engineering Tech Stacks
+// Engineering tech stack shown in the third tab.
 const techStacks = [
   { icon: "python.svg", language: "Python" },
   { icon: "matlab.svg", language: "MATLAB" },
@@ -115,19 +104,82 @@ const techStacks = [
   { icon: "labview.svg", language: "LabVIEW" },
   { icon: "java.svg", language: "Java" },
   { icon: "javascript.svg", language: "JavaScript" },
-  { icon: "firebase.svg", language: "Firebase" },  
   { icon: "sql.svg", language: "SQL" },
   { icon: "arduino.svg", language: "Arduino" },
 ];
 
+// Browser storage can be blocked or hold corrupt data, so every access is guarded.
+const readCache = (key) => {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key));
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeCache = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage unavailable or full: the site works without the cache.
+  }
+};
+
+const useIsMobile = (breakpoint = 768) => {
+  const [isMobile, setIsMobile] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < breakpoint
+  );
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < breakpoint);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, [breakpoint]);
+
+  return isMobile;
+};
+
+const SectionStatus = ({ label, isLoading, error, itemCount, onRetry }) => {
+  if (itemCount > 0) return null;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center gap-3 py-12 text-slate-400">
+        <Loader2 className="w-5 h-5 animate-spin" />
+        <span>Loading {label}...</span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center py-12 space-y-4" role="alert">
+        <p className="text-slate-300">{error}</p>
+        <button
+          onClick={onRetry}
+          className="px-4 py-2 rounded-lg bg-white/10 text-white hover:bg-white/20 transition-colors text-sm"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  }
+
+  return <p className="text-center py-12 text-slate-400">No {label} to show yet.</p>;
+};
+
 export default function FullWidthTabs() {
   const theme = useTheme();
+  const isMobile = useIsMobile();
   const [value, setValue] = useState(0);
-  const [projects, setProjects] = useState([]);
-  const [certificates, setCertificates] = useState([]);
+  const [projects, setProjects] = useState(() => readCache("projects") || []);
+  const [certificates, setCertificates] = useState(() => readCache("certificates") || []);
+  const [projectsError, setProjectsError] = useState("");
+  const [certificatesError, setCertificatesError] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
   const [showAllProjects, setShowAllProjects] = useState(false);
   const [showAllCertificates, setShowAllCertificates] = useState(false);
-  const isMobile = window.innerWidth < 768;
   const initialItems = isMobile ? 4 : 6;
 
   useEffect(() => {
@@ -136,47 +188,37 @@ export default function FullWidthTabs() {
     });
   }, []);
 
-
-  const fetchData = useCallback(async () => {
+  // Each table loads on its own, so one failure never hides the other.
+  const loadTable = useCallback(async (table, setItems, setError, cacheKey, label) => {
     try {
-      // Mengambil data dari Supabase secara paralel
-      const [projectsResponse, certificatesResponse] = await Promise.all([
-        supabase.from("projects").select("*").order('id', { ascending: true }),
-        supabase.from("certificates").select("*").order('id', { ascending: true }), 
-      ]);
+      const { data, error } = await supabase
+        .from(table)
+        .select("*")
+        .order("id", { ascending: true });
 
-      // Error handling untuk setiap request
-      if (projectsResponse.error) throw projectsResponse.error;
-      if (certificatesResponse.error) throw certificatesResponse.error;
+      if (error) throw error;
 
-      // Supabase mengembalikan data dalam properti 'data'
-      const projectData = projectsResponse.data || [];
-      const certificateData = certificatesResponse.data || [];
-
-      setProjects(projectData);
-      setCertificates(certificateData);
-
-      // Store in localStorage (fungsionalitas ini tetap dipertahankan)
-      localStorage.setItem("projects", JSON.stringify(projectData));
-      localStorage.setItem("certificates", JSON.stringify(certificateData));
+      const rows = data || [];
+      setItems(rows);
+      setError("");
+      writeCache(cacheKey, rows);
     } catch (error) {
-      console.error("Error fetching data from Supabase:", error.message);
+      console.error(`Error fetching ${table} from Supabase:`, error.message);
+      setError(`Could not load ${label}. Please try again.`);
     }
   }, []);
 
-
+  const fetchData = useCallback(async () => {
+    setIsLoading(true);
+    await Promise.allSettled([
+      loadTable("projects", setProjects, setProjectsError, "projects", "projects"),
+      loadTable("certificates", setCertificates, setCertificatesError, "certificates", "certificates"),
+    ]);
+    setIsLoading(false);
+  }, [loadTable]);
 
   useEffect(() => {
-    // Coba ambil dari localStorage dulu untuk laod lebih cepat
-    const cachedProjects = localStorage.getItem('projects');
-    const cachedCertificates = localStorage.getItem('certificates');
-
-    if (cachedProjects && cachedCertificates) {
-        setProjects(JSON.parse(cachedProjects));
-        setCertificates(JSON.parse(cachedCertificates));
-    }
-    
-    fetchData(); // Tetap panggil fetchData untuk sinkronisasi data terbaru
+    fetchData();
   }, [fetchData]);
 
   const handleChange = (event, newValue) => {
@@ -184,20 +226,18 @@ export default function FullWidthTabs() {
   };
 
   const toggleShowMore = useCallback((type) => {
-    if (type === 'projects') {
-      setShowAllProjects(prev => !prev);
+    if (type === "projects") {
+      setShowAllProjects((prev) => !prev);
     } else {
-      setShowAllCertificates(prev => !prev);
+      setShowAllCertificates((prev) => !prev);
     }
   }, []);
 
   const displayedProjects = showAllProjects ? projects : projects.slice(0, initialItems);
   const displayedCertificates = showAllCertificates ? certificates : certificates.slice(0, initialItems);
 
-  // Sisa dari komponen (return statement) tidak ada perubahan
   return (
     <div className="md:px-[10%] px-[5%] w-full sm:mt-0 mt-[3rem] bg-[#030014] overflow-hidden" id="Portofolio">
-      {/* Header section - unchanged */}
       <div className="text-center pb-10" data-aos="fade-up" data-aos-duration="1000">
         <h2 className="inline-block text-3xl md:text-5xl font-bold text-center mx-auto text-transparent bg-clip-text bg-gradient-to-r from-[#6366f1] to-[#a855f7]">
           <span style={{
@@ -217,7 +257,6 @@ export default function FullWidthTabs() {
       </div>
 
       <Box sx={{ width: "100%" }}>
-        {/* AppBar and Tabs section - unchanged */}
         <AppBar
           position="static"
           elevation={0}
@@ -241,7 +280,6 @@ export default function FullWidthTabs() {
           }}
           className="md:px-4"
         >
-          {/* Tabs remain unchanged */}
           <Tabs
             value={value}
             onChange={handleChange}
@@ -309,6 +347,13 @@ export default function FullWidthTabs() {
           onChangeIndex={setValue}
         >
           <TabPanel value={value} index={0} dir={theme.direction}>
+            <SectionStatus
+              label="projects"
+              isLoading={isLoading}
+              error={projectsError}
+              itemCount={projects.length}
+              onRetry={fetchData}
+            />
             <div className="container mx-auto flex justify-center items-center overflow-hidden">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 2xl:grid-cols-3 gap-5">
                 {displayedProjects.map((project, index) => (
@@ -339,6 +384,13 @@ export default function FullWidthTabs() {
           </TabPanel>
 
           <TabPanel value={value} index={1} dir={theme.direction}>
+            <SectionStatus
+              label="certificates"
+              isLoading={isLoading}
+              error={certificatesError}
+              itemCount={certificates.length}
+              onRetry={fetchData}
+            />
             <div className="container mx-auto flex justify-center items-center overflow-hidden">
               <div className="grid grid-cols-1 md:grid-cols-3 md:gap-5 gap-4">
                 {displayedCertificates.map((certificate, index) => (

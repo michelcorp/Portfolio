@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Saint Michel Linus Nto Bessala</title>
+    <!--
+      GitHub Pages serves this file for any path that has no matching static file.
+      It turns /portofolio_v5/project/1 into /portofolio_v5/?/project/1 and redirects to the
+      single-page app, whose index.html script restores the original URL before React Router starts.
+      Based on the spa-github-pages pattern. pathSegmentsToKeep = 1 keeps the /portofolio_v5 segment.
+    -->
+    <script type="text/javascript">
+      var pathSegmentsToKeep = 1;
+      var l = window.location;
+      l.replace(
+        l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +
+        l.pathname.split('/').slice(0, 1 + pathSegmentsToKeep).join('/') + '/?/' +
+        l.pathname.slice(1).split('/').slice(pathSegmentsToKeep).join('/').replace(/&/g, '~and~') +
+        (l.search ? '&' + l.search.slice(1).replace(/&/g, '~and~') : '') +
+        l.hash
+      );
+    </script>
+  </head>
+  <body></body>
+</html>
