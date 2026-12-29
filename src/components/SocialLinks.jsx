@@ -19,7 +19,7 @@ const socialLinks = [
     displayName: "Portfolio",
     subText: "This website",
     icon: ExternalLink,
-    url: "https://michelcorp.github.io/portofolio_v5/",
+    url: "https://michelcorp.github.io/Portfolio/",
     color: "#0066cc",
     gradient: "from-[#0058b8] to-[#0a84ff]",
   },
