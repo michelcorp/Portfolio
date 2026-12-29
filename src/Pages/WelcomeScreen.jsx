@@ -32,16 +32,16 @@ const TypewriterEffect = ({ text }) => {
 };
 
 const BackgroundEffect = () => (
-  <div className="absolute inset-0 overflow-hidden">
-    <div className="absolute inset-0 bg-gradient-to-r from-indigo-600/20 to-purple-600/20 blur-3xl animate-pulse" />
-    <div className="absolute inset-0 bg-gradient-to-tr from-indigo-600/10 via-transparent to-purple-600/10 blur-2xl animate-float" />
+  <div className="absolute inset-0 overflow-hidden pointer-events-none">
+    <div className="absolute -top-24 -left-16 w-96 h-96 rounded-full bg-sky-300 opacity-25 blur-[128px] animate-pulse" />
+    <div className="absolute -bottom-24 -right-16 w-96 h-96 rounded-full bg-teal-200 opacity-25 blur-[128px] animate-float" />
   </div>
 );
 
 const IconButton = ({ Icon }) => (
   <div className="relative group hover:scale-110 transition-transform duration-300">
-    <div className="absolute -inset-2 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-full blur opacity-30 group-hover:opacity-75 transition duration-300" />
-    <div className="relative p-2 sm:p-3 bg-black/50 backdrop-blur-sm rounded-full border border-white/10">
+    <div className="absolute -inset-2 bg-gradient-to-r from-sky-300 to-indigo-200 rounded-full blur opacity-40 group-hover:opacity-80 transition duration-300" />
+    <div className="relative p-2 sm:p-3 bg-white/80 backdrop-blur-sm rounded-full border border-black/5 shadow-sm">
       <Icon className="w-5 h-5 sm:w-6 sm:h-6 md:w-8 md:h-8 text-white" />
     </div>
   </div>
@@ -96,7 +96,7 @@ const WelcomeScreen = ({ onLoadingComplete }) => {
     <AnimatePresence>
       {isLoading && (
         <motion.div
-          className="fixed inset-0 bg-[#030014]"
+          className="fixed inset-0 bg-[linear-gradient(180deg,#ffffff_0%,#f7f7f9_55%,#fbfbfd_100%)]"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit="exit"
@@ -159,7 +159,7 @@ const WelcomeScreen = ({ onLoadingComplete }) => {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  <div className="absolute inset-0 bg-gradient-to-r from-indigo-600/20 to-purple-600/20 rounded-full blur-md group-hover:blur-lg transition-all duration-300" />
+                  <div className="absolute inset-0 bg-black/5 rounded-full blur-md group-hover:blur-lg transition-all duration-300" />
                   <div className="relative flex items-center gap-2 text-base sm:text-xl md:text-2xl">
                     <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-[#424245]" />
                     <span className="font-medium text-[#1d1d1f]">
