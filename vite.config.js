@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
-  // Base path for GitHub Pages
-  base: process.env.NODE_ENV === 'production' ? '/portofolio_v5/' : '/',
+  // Base path for GitHub Pages (case-sensitive, must match the repository name)
+  base: process.env.NODE_ENV === 'production' ? '/Portfolio/' : '/',
   resolve: {
     alias: {
       // Fix for react-swipeable-views importing Babel runtime helper paths under

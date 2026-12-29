@@ -4,7 +4,7 @@
 
 1. Go to [github.com](https://github.com) and sign in
 2. Click the **+** icon (top right) → **New repository**
-3. Repository name: `Portofolio_V5`
+3. Repository name: `Portfolio`
 4. Description: (optional) "My Portfolio Website"
 5. Choose: **Public** or **Private**
 6. **DO NOT** initialize with README, .gitignore, or license (we already have files)
@@ -26,7 +26,7 @@ If you get authentication errors, you may need to:
 
 If you have GitHub CLI installed:
 ```bash
-gh repo create Portofolio_V5 --public --source=. --remote=origin --push
+gh repo create Portfolio --public --source=. --remote=origin --push
 ```
 
 This will create the repo and push in one command!

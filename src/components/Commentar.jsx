@@ -1,12 +1,23 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
-import { createClient } from '@supabase/supabase-js';
 import { MessageCircle, UserCircle2, Loader2, AlertCircle, Send, ImagePlus, X, Pin } from 'lucide-react';
 import AOS from "aos";
 import "aos/dist/aos.css";
 import { supabase } from '../supabase';
 
+// Limits mirror the database constraints and the profile-images bucket settings.
+const MAX_NAME_LENGTH = 50;
+const MAX_MESSAGE_LENGTH = 500;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const EXTENSION_BY_TYPE = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/avif': 'avif',
+};
+const ALLOWED_IMAGE_TYPES = Object.keys(EXTENSION_BY_TYPE);
 
-const Comment = memo(({ comment, formatDate, index, isPinned = false }) => (
+const Comment = memo(({ comment, formatDate, isPinned = false }) => (
     <div 
         className={`px-4 pt-4 pb-2 rounded-xl border transition-all group hover:shadow-lg hover:-translate-y-0.5 ${
             isPinned 
@@ -63,37 +74,42 @@ const Comment = memo(({ comment, formatDate, index, isPinned = false }) => (
     </div>
 ));
 
-const CommentForm = memo(({ onSubmit, isSubmitting, error }) => {
+const CommentForm = memo(({ onSubmit, isSubmitting }) => {
     const [newComment, setNewComment] = useState('');
     const [userName, setUserName] = useState('');
     const [imagePreview, setImagePreview] = useState(null);
     const [imageFile, setImageFile] = useState(null);
+    const [formError, setFormError] = useState('');
     const textareaRef = useRef(null);
     const fileInputRef = useRef(null);
 
+    const resetImage = useCallback(() => {
+        setImagePreview(null);
+        setImageFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    }, []);
+
     const handleImageChange = useCallback((e) => {
         const file = e.target.files[0];
-        if (file) {
-            // Check file size (5MB limit)
-            if (file.size > 5 * 1024 * 1024) {
-                alert('File size must be less than 5MB. Please choose a smaller image.');
-                // Reset the input
-                if (e.target) e.target.value = '';
-                return;
-            }
-            
-            // Check file type
-            if (!file.type.startsWith('image/')) {
-                alert('Please select a valid image file.');
-                if (e.target) e.target.value = '';
-                return;
-            }
-            
-            setImageFile(file);
-            const reader = new FileReader();
-            reader.onloadend = () => setImagePreview(reader.result);
-            reader.readAsDataURL(file);
+        if (!file) return;
+
+        if (file.size > MAX_IMAGE_BYTES) {
+            setFormError('The image must be smaller than 5 MB. Please choose a smaller file.');
+            e.target.value = '';
+            return;
         }
+
+        if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+            setFormError('Please choose a JPEG, PNG, WebP, GIF or AVIF image.');
+            e.target.value = '';
+            return;
+        }
+
+        setFormError('');
+        setImageFile(file);
+        const reader = new FileReader();
+        reader.onloadend = () => setImagePreview(reader.result);
+        reader.readAsDataURL(file);
     }, []);
 
     const handleTextareaChange = useCallback((e) => {
@@ -104,30 +120,39 @@ const CommentForm = memo(({ onSubmit, isSubmitting, error }) => {
         }
     }, []);
 
-    const handleSubmit = useCallback((e) => {
+    const handleSubmit = useCallback(async (e) => {
         e.preventDefault();
-        if (!newComment.trim() || !userName.trim()) return;
-        
-        onSubmit({ newComment, userName, imageFile });
-        setNewComment('');
-        setUserName('');
-        setImagePreview(null);
-        setImageFile(null);
-        if (fileInputRef.current) fileInputRef.current.value = '';
-        if (textareaRef.current) textareaRef.current.style.height = 'auto';
-    }, [newComment, userName, imageFile, onSubmit]);
+        const name = userName.trim();
+        const message = newComment.trim();
+        if (!name || !message) {
+            setFormError('Please enter a name and a message.');
+            return;
+        }
+
+        setFormError('');
+        const succeeded = await onSubmit({ newComment: message, userName: name, imageFile });
+
+        // Only clear the form after the comment was actually saved.
+        if (succeeded) {
+            setNewComment('');
+            setUserName('');
+            resetImage();
+            if (textareaRef.current) textareaRef.current.style.height = 'auto';
+        }
+    }, [newComment, userName, imageFile, onSubmit, resetImage]);
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
             <div className="space-y-2" data-aos="fade-up" data-aos-duration="1000">
-                <label className="block text-sm font-medium text-white">
+                <label htmlFor="comment-name" className="block text-sm font-medium text-white">
                     Name <span className="text-red-400">*</span>
                 </label>
                 <input
+                    id="comment-name"
                     type="text"
                     value={userName}
                     onChange={(e) => setUserName(e.target.value)}
-                     maxLength={15}
+                    maxLength={MAX_NAME_LENGTH}
                     placeholder="Enter your name"
                     className="w-full p-3 rounded-xl bg-white/5 border border-white/10 text-white placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all"
                     required
@@ -135,23 +160,26 @@ const CommentForm = memo(({ onSubmit, isSubmitting, error }) => {
             </div>
 
             <div className="space-y-2" data-aos="fade-up" data-aos-duration="1200">
-                <label className="block text-sm font-medium text-white">
+                <label htmlFor="comment-message" className="block text-sm font-medium text-white">
                     Message <span className="text-red-400">*</span>
                 </label>
                 <textarea
+                    id="comment-message"
                     ref={textareaRef}
                     value={newComment}
-                     maxLength={200}
-
+                    maxLength={MAX_MESSAGE_LENGTH}
                     onChange={handleTextareaChange}
                     placeholder="Write your message here..."
                     className="w-full p-4 rounded-xl bg-white/5 border border-white/10 text-white placeholder-gray-400 focus:outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all resize-none min-h-[120px]"
                     required
                 />
+                <p className="text-right text-xs text-gray-400">
+                    {newComment.length}/{MAX_MESSAGE_LENGTH}
+                </p>
             </div>
 
             <div className="space-y-2" data-aos="fade-up" data-aos-duration="1400">
-                <label className="block text-sm font-medium text-white">
+                <label htmlFor="comment-photo" className="block text-sm font-medium text-white">
                     Profile Photo <span className="text-gray-400">(optional)</span>
                 </label>
                 <div className="flex items-center gap-4 p-4 bg-white/5 border border-white/10 rounded-xl">
@@ -164,11 +192,7 @@ const CommentForm = memo(({ onSubmit, isSubmitting, error }) => {
                             />
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setImagePreview(null);
-                                    setImageFile(null);
-                                    if (fileInputRef.current) fileInputRef.current.value = '';
-                                }}
+                                onClick={resetImage}
                                 className="flex items-center gap-2 px-4 py-2 rounded-full bg-red-500/20 text-red-400 hover:bg-red-500/30 transition-all group"
                             >
                                 <X className="w-4 h-4" />
@@ -178,10 +202,11 @@ const CommentForm = memo(({ onSubmit, isSubmitting, error }) => {
                     ) : (
                         <div className="w-full">
                             <input
+                                id="comment-photo"
                                 type="file"
                                 ref={fileInputRef}
                                 onChange={handleImageChange}
-                                accept="image/*"
+                                accept={ALLOWED_IMAGE_TYPES.join(',')}
                                 className="hidden"
                             />
                             <button
@@ -193,12 +218,19 @@ const CommentForm = memo(({ onSubmit, isSubmitting, error }) => {
                                 <span>Choose Profile Photo</span>
                             </button>
                             <p className="text-center text-gray-400 text-sm mt-2">
-                                Max file size: 5MB
+                                JPEG, PNG, WebP, GIF or AVIF. Max file size: 5 MB
                             </p>
                         </div>
                     )}
                 </div>
             </div>
+
+            {formError && (
+                <p role="alert" className="flex items-center gap-2 text-sm text-red-400">
+                    <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                    {formError}
+                </p>
+            )}
 
             <button
                 type="submit"
@@ -232,89 +264,75 @@ const Komentar = () => {
     const [error, setError] = useState('');
 
     useEffect(() => {
-        // Initialize AOS
         AOS.init({
             once: false,
             duration: 1000,
         });
     }, []);
 
-    // Fetch pinned comment
+    // Fetch pinned and regular comments, and keep both in sync with realtime changes.
     useEffect(() => {
-        const fetchPinnedComment = async () => {
-            try {
-                const { data, error } = await supabase
+        const fetchComments = async () => {
+            const [pinnedResult, regularResult] = await Promise.all([
+                supabase
                     .from('portfolio_comments')
                     .select('*')
                     .eq('is_pinned', true)
-                    .single();
-                
-                if (error && error.code !== 'PGRST116') {
-                    console.error('Error fetching pinned comment:', error);
-                    return;
-                }
-                
-                if (data) {
-                    setPinnedComment(data);
-                }
-            } catch (error) {
-                console.error('Error fetching pinned comment:', error);
-            }
-        };
+                    .order('created_at', { ascending: false })
+                    .limit(1),
+                supabase
+                    .from('portfolio_comments')
+                    .select('*')
+                    .eq('is_pinned', false)
+                    .order('created_at', { ascending: false }),
+            ]);
 
-        fetchPinnedComment();
-    }, []);
-
-    // Fetch regular comments (excluding pinned) and set up real-time subscription
-    useEffect(() => {
-        const fetchComments = async () => {
-            const { data, error } = await supabase
-                .from('portfolio_comments')
-                .select('*')
-                .eq('is_pinned', false)
-                .order('created_at', { ascending: false });
-            
-            if (error) {
-                console.error('Error fetching comments:', error);
-                return;
+            if (pinnedResult.error) {
+                console.error('Error fetching pinned comment:', pinnedResult.error);
+            } else {
+                setPinnedComment(pinnedResult.data?.[0] ?? null);
             }
-            
-            setComments(data || []);
+
+            if (regularResult.error) {
+                console.error('Error fetching comments:', regularResult.error);
+            } else {
+                setComments(regularResult.data || []);
+            }
         };
 
         fetchComments();
 
-        // Set up real-time subscription
-        const subscription = supabase
-            .channel('portfolio_comments')
-            .on('postgres_changes', 
-                { 
-                    event: '*', 
-                    schema: 'public', 
-                    table: 'portfolio_comments',
-                    filter: 'is_pinned=eq.false'
-                }, 
+        const channelName = `portfolio_comments_${Math.random().toString(36).slice(2)}`;
+        const channel = supabase
+            .channel(channelName)
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'portfolio_comments' },
                 () => {
-                    fetchComments(); // Refresh comments when changes occur
+                    fetchComments();
                 }
             )
             .subscribe();
 
         return () => {
-            subscription.unsubscribe();
+            supabase.removeChannel(channel);
         };
     }, []);
 
     const uploadImage = useCallback(async (imageFile) => {
         if (!imageFile) return null;
-        
-        const fileExt = imageFile.name.split('.').pop();
+
+        const fileExt = EXTENSION_BY_TYPE[imageFile.type];
+        if (!fileExt) {
+            throw new Error('Unsupported image type.');
+        }
+
+        // The path is relative to the bucket, so it must not repeat the bucket name.
         const fileName = `${Date.now()}_${Math.random().toString(36).substring(2)}.${fileExt}`;
-        const filePath = `profile-images/${fileName}`;
 
         const { error: uploadError } = await supabase.storage
             .from('profile-images')
-            .upload(filePath, imageFile);
+            .upload(fileName, imageFile, { contentType: imageFile.type });
 
         if (uploadError) {
             throw uploadError;
@@ -322,19 +340,20 @@ const Komentar = () => {
 
         const { data } = supabase.storage
             .from('profile-images')
-            .getPublicUrl(filePath);
+            .getPublicUrl(fileName);
 
         return data.publicUrl;
     }, []);
 
+    // Returns true when the comment was saved, false otherwise.
     const handleCommentSubmit = useCallback(async ({ newComment, userName, imageFile }) => {
         setError('');
         setIsSubmitting(true);
-        
+
         try {
             const profileImageUrl = await uploadImage(imageFile);
-            
-            const { error } = await supabase
+
+            const { error: insertError } = await supabase
                 .from('portfolio_comments')
                 .insert([
                     {
@@ -342,16 +361,17 @@ const Komentar = () => {
                         user_name: userName,
                         profile_image: profileImageUrl,
                         is_pinned: false,
-                        created_at: new Date().toISOString()
                     }
                 ]);
 
-            if (error) {
-                throw error;
+            if (insertError) {
+                throw insertError;
             }
-        } catch (error) {
+            return true;
+        } catch (err) {
             setError('Failed to post comment. Please try again.');
-            console.error('Error adding comment: ', error);
+            console.error('Error adding comment: ', err);
+            return false;
         } finally {
             setIsSubmitting(false);
         }
@@ -377,7 +397,6 @@ const Komentar = () => {
         }).format(date);
     }, []);
 
-    // Calculate total comments (pinned + regular)
     const totalComments = comments.length + (pinnedComment ? 1 : 0);
 
     return (
@@ -394,49 +413,45 @@ const Komentar = () => {
             </div>
             <div className="p-6 space-y-6">
                 {error && (
-                    <div className="flex items-center gap-2 p-4 text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl" data-aos="fade-in">
+                    <div role="alert" className="flex items-center gap-2 p-4 text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl" data-aos="fade-in">
                         <AlertCircle className="w-5 h-5 flex-shrink-0" />
                         <p className="text-sm">{error}</p>
                     </div>
                 )}
                 
                 <div>
-                    <CommentForm onSubmit={handleCommentSubmit} isSubmitting={isSubmitting} error={error} />
+                    <CommentForm onSubmit={handleCommentSubmit} isSubmitting={isSubmitting} />
                 </div>
 
                 <div className="space-y-4 h-[328px] overflow-y-auto overflow-x-hidden custom-scrollbar pt-1 pr-1 " data-aos="fade-up" data-aos-delay="200">
-                    {/* Pinned Comment */}
                     {pinnedComment && (
                         <div data-aos="fade-down" data-aos-duration="800">
                             <Comment 
                                 comment={pinnedComment} 
                                 formatDate={formatDate}
-                                index={0}
                                 isPinned={true}
                             />
                         </div>
                     )}
                     
-                    {/* Regular Comments */}
                     {comments.length === 0 && !pinnedComment ? (
                         <div className="text-center py-8" data-aos="fade-in">
                             <UserCircle2 className="w-12 h-12 text-indigo-400 mx-auto mb-3 opacity-50" />
                             <p className="text-gray-400">No comments yet. Start the conversation!</p>
                         </div>
                     ) : (
-                        comments.map((comment, index) => (
+                        comments.map((comment) => (
                             <Comment 
                                 key={comment.id} 
                                 comment={comment} 
                                 formatDate={formatDate}
-                                index={index + (pinnedComment ? 1 : 0)}
                                 isPinned={false}
                             />
                         ))
                     )}
                 </div>
             </div>
-            <style jsx>{`
+            <style>{`
                 .custom-scrollbar::-webkit-scrollbar {
                     width: 6px;
                 }

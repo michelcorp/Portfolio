@@ -1,71 +1,36 @@
-# Supabase Environment Variables Setup
+# Supabase Setup & Hardening Guide
 
-## ✅ Current Status
+## GitHub Actions Secrets Setup
 
-Your site has been redeployed with Supabase credentials from your local `.env` file. The build process now includes your Supabase URL and API key.
+For automated deployment via `.github/workflows/deploy.yml`, configure these repository secrets in **Settings → Secrets and variables → Actions**:
 
-## 🔧 If You Want to Use GitHub Actions (Optional)
+1. `VITE_SUPABASE_URL` — your project URL from **Supabase Dashboard → Project Settings → API** (e.g. `https://xjjavzszqzkrtfsfxise.supabase.co`).
+2. `VITE_SUPABASE_ANON_KEY` — your anon or publishable key from **Supabase Dashboard → Project Settings → API Keys**. Never commit raw keys directly into docs or workflow files.
 
-If you want to use GitHub Actions for automated deployment instead of `npm run deploy`, you need to set up GitHub Secrets:
+For local development, place the same two variables in a gitignored `.env` file and restart the Vite dev server.
 
-### Step 1: Add Secrets to GitHub
+## Database & Storage Security Configuration
 
-1. Go to your repository: https://github.com/michelcorp/portofolio_v5
-2. Click **Settings** → **Secrets and variables** → **Actions**
-3. Click **New repository secret**
-4. Add these two secrets:
+Migration `harden_portfolio_schema_and_storage` applies the following safeguards:
 
-   **Secret 1:**
-   - Name: `VITE_SUPABASE_URL`
-   - Value: `https://xjjavzszqzkrtfsfxise.supabase.co`
-   - Click **Add secret**
+- **`storage.buckets` (`profile-images`)**:
+  - `file_size_limit`: `5242880` bytes (5 MB)
+  - `allowed_mime_types`: `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/avif` (blocks SVG/HTML/script uploads)
+- **`public.portfolio_comments`**:
+  - `is_pinned` (`NOT NULL DEFAULT false`) and `created_at` (`NOT NULL DEFAULT now()`)
+  - Check constraints: `user_name` trimmed length 1–50, `content` trimmed length 1–500, `profile_image` must be `NULL` or an `https://` URL (max 1024 chars)
+  - Composite index `idx_portfolio_comments_pinned_created_at (is_pinned, created_at DESC)`
+- **Least-privilege PostgREST grants (RLS remains enabled)**:
+  - `public.projects` & `public.certificates`: `SELECT` only for `anon` and `authenticated`
+  - `public.portfolio_comments`: `SELECT` and `INSERT` only (with RLS enforcing `is_pinned = false` on public inserts)
 
-   **Secret 2:**
-   - Name: `VITE_SUPABASE_ANON_KEY`
-   - Value: `eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhqamF2enN6cXprcnRmc2Z4aXNlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQwOTYwOTcsImV4cCI6MjA3OTY3MjA5N30.mTxU1l8a-zbVQdVw2MVO5xrQXhdvyQ5ExYtAhevgrQo`
-   - Click **Add secret**
+## Deployment Notes
 
-### Step 2: Switch to GitHub Actions Deployment
+- **GitHub Actions**: In **Settings → Pages**, set **Source** to **GitHub Actions** so every push to `main` builds with repository secrets and publishes to `https://michelcorp.github.io/Portfolio/`.
+- **Contact Form Email**: Messages submitted in `src/Pages/Contact.jsx` are sent via FormSubmit (`formsubmit.co`), not Supabase Auth/SMTP.
 
-1. Go to **Settings** → **Pages**
-2. Under **Source**, select: **GitHub Actions**
-3. Now every push to `main` will automatically build and deploy with the correct environment variables
+## Verification Checklist
 
-## 📝 Current Deployment Method
-
-You're currently using **"Deploy from a branch"** method:
-- When you run `npm run deploy`, it builds locally using your `.env` file
-- The built files (with Supabase credentials baked in) are pushed to the `gh-pages` branch
-- This method works fine and your Supabase connection should now be working!
-
-## 🔍 Verify Supabase Connection
-
-After deployment, check your browser console (F12) on your live site:
-- If you see errors about missing Supabase URL/Key, the environment variables weren't included
-- If you see no errors, Supabase should be connected
-
-## ⚠️ Important Notes
-
-1. **Supabase Anon Key is Public**: The anon key is safe to include in client-side code - it's designed to be public. However, Row Level Security (RLS) policies in Supabase protect your data.
-
-2. **Email Functionality**: If emails aren't working, check:
-   - Supabase email settings in your project dashboard
-   - Email templates and SMTP configuration
-   - Check Supabase logs for email sending errors
-
-3. **Profile Not Showing**: If your profile isn't showing:
-   - Check browser console for errors
-   - Verify your Supabase tables have the correct data
-   - Check RLS policies allow public read access
-
-## 🚀 Next Steps
-
-1. **Test your deployed site**: Visit `https://michelcorp.github.io/portofolio_v5/`
-2. **Check browser console**: Open DevTools (F12) and look for any Supabase errors
-3. **Verify data**: Make sure your Supabase tables have the correct data and RLS policies
-
-If you're still having issues, check:
-- Supabase project is active and running
-- RLS policies are set correctly
-- Your Supabase URL and key are correct
-
+1. Replace the placeholder rows in `public.projects` and `public.certificates` (`REPLACE_WITH_YOUR_*`) with real portfolio data.
+2. Confirm `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set in GitHub Actions Secrets.
+3. Visit `https://michelcorp.github.io/Portfolio/` and confirm DevTools Console shows no Supabase configuration errors.
