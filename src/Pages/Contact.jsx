@@ -8,7 +8,7 @@ import "aos/dist/aos.css";
 
 const CONTACT_EMAIL = "bessalamicheal@gmail.com";
 const FORM_ENDPOINT = `https://formsubmit.co/ajax/${CONTACT_EMAIL}`;
-const REQUEST_TIMEOUT_MS = 15000;
+const REQUEST_TIMEOUT_MS = 45000;
 
 const ContactPage = () => {
   const [formData, setFormData] = useState({
@@ -79,20 +79,31 @@ const ContactPage = () => {
       });
     } catch (error) {
       console.error("Contact form error:", error);
-      // Keep what the visitor typed so they can retry or copy it.
-      const message =
-        error.name === "AbortError"
-          ? "The request timed out. Please check your connection and try again."
-          : "Your message could not be sent. Please try again, or email me directly.";
-      setSubmitError(message);
-      Swal.fire({
-        title: "Message not sent",
-        html: `${message}<br/><a href="mailto:${CONTACT_EMAIL}" style="color:#a5b4fc">${CONTACT_EMAIL}</a>`,
-        icon: "error",
-        confirmButtonColor: "#6366f1",
-        background: "#030014",
-        color: "#ffffff",
-      });
+
+      if (error.name === "AbortError") {
+        // The mail service often delivers the message but answers slowly,
+        // so a timeout means delivery is unconfirmed rather than failed.
+        Swal.fire({
+          title: "Message probably sent",
+          html: `The mail service was slow to reply, so I could not confirm delivery. If you do not hear back, please email me directly.<br/><a href="mailto:${CONTACT_EMAIL}" style="color:#a5b4fc">${CONTACT_EMAIL}</a>`,
+          icon: "warning",
+          confirmButtonColor: "#6366f1",
+          background: "#030014",
+          color: "#ffffff",
+        });
+      } else {
+        // Keep what the visitor typed so they can retry or copy it.
+        const message = "Your message could not be sent. Please try again, or email me directly.";
+        setSubmitError(message);
+        Swal.fire({
+          title: "Message not sent",
+          html: `${message}<br/><a href="mailto:${CONTACT_EMAIL}" style="color:#a5b4fc">${CONTACT_EMAIL}</a>`,
+          icon: "error",
+          confirmButtonColor: "#6366f1",
+          background: "#030014",
+          color: "#ffffff",
+        });
+      }
     } finally {
       clearTimeout(timeoutId);
       setIsSubmitting(false);
