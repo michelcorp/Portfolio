@@ -82,7 +82,7 @@ const TECH_STACK = ["Python", "ANSYS", "SolidWorks", "MATLAB", "C/C++", "Java", 
 const SOCIAL_LINKS = [
   { icon: Github, link: "https://github.com/michelcorp" },
   { icon: Linkedin, link: "https://www.linkedin.com/in/saint-michel-linus-nto-6ab686335" },
-  { icon: ExternalLink, link: "https://michelcorp.github.io/portofolio_v5/" }
+  { icon: ExternalLink, link: "https://michelcorp.github.io/Portfolio/" }
 ];
 
 const Home = () => {
