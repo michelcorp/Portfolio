@@ -154,7 +154,7 @@ const WelcomeScreen = ({ onLoadingComplete }) => {
                 data-aos-delay="1500"
               >
                 <a
-                  href="https://michelcorp.github.io/portofolio_v5/"
+                  href="https://michelcorp.github.io/Portfolio/"
                   className="inline-flex items-center gap-2 px-4 py-2 sm:px-6 sm:py-3 rounded-full relative group hover:scale-105 transition-transform duration-300"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -163,7 +163,7 @@ const WelcomeScreen = ({ onLoadingComplete }) => {
                   <div className="relative flex items-center gap-2 text-base sm:text-xl md:text-2xl">
                     <Globe className="w-4 h-4 sm:w-5 sm:h-5 text-[#424245]" />
                     <span className="font-medium text-[#1d1d1f]">
-                      <TypewriterEffect text="michelcorp.github.io/portofolio_v5" />
+                      <TypewriterEffect text="michelcorp.github.io/Portfolio" />
                     </span>
                   </div>
                 </a>
