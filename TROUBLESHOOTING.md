@@ -4,14 +4,14 @@
 
 1. **Redeployed your site** - The latest build has been pushed to the `gh-pages` branch
 2. **Environment variables are included** - Supabase credentials are baked into the build
-3. **Base path is configured** - Set to `/portofolio_v5/` for GitHub Pages
+3. **Base path is configured** - Set to `/Portfolio/` for GitHub Pages
 
 ## 🔍 Common Issues & Solutions
 
 ### Issue 1: Site Shows Blank Page or 404
 
 **Check:**
-1. Visit: `https://michelcorp.github.io/portofolio_v5/` (note the trailing slash)
+1. Visit: `https://michelcorp.github.io/Portfolio/` (note the trailing slash)
 2. Wait 2-5 minutes after deployment for GitHub Pages to update
 3. Hard refresh: `Ctrl + Shift + R` (Windows) or `Cmd + Shift + R` (Mac)
 
@@ -58,7 +58,7 @@
 - Look for failed requests (red)
 
 **Solution:**
-- The base path `/portofolio_v5/` should be correct
+- The base path `/Portfolio/` should be correct
 - If assets show 404, the base path might need adjustment
 
 ## 🚀 Quick Fixes
@@ -70,7 +70,7 @@ npm run deploy
 Wait 2-5 minutes, then check the site again.
 
 ### Option 2: Check GitHub Pages Settings
-1. Go to: https://github.com/michelcorp/portofolio_v5/settings/pages
+1. Go to: [https://github.com/michelcorp/Portfolio/settings/pages](https://github.com/michelcorp/Portfolio/settings/pages)
 2. Verify:
    - Source: `gh-pages` branch
    - Folder: `/ (root)`
@@ -81,7 +81,7 @@ Wait 2-5 minutes, then check the site again.
 npm run build
 npm run preview
 ```
-Visit `http://localhost:4173/portofolio_v5/` to test locally.
+Visit `http://localhost:4173/Portfolio/` to test locally.
 
 ## 📋 What to Tell Me
 
@@ -107,10 +107,10 @@ If the site still doesn't work, please tell me:
 
 ## 🔧 Current Configuration
 
-- **Base Path:** `/portofolio_v5/`
+- **Base Path:** `/Portfolio/`
 - **Deployment Method:** gh-pages branch
 - **Environment Variables:** Included in build
-- **Site URL:** `https://michelcorp.github.io/portofolio_v5/`
+- **Site URL:** `https://michelcorp.github.io/Portfolio/`
 
 ## ⏱️ Wait Time
 

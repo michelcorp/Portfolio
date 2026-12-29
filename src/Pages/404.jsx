@@ -7,7 +7,7 @@ export default function NotFoundPage() {
   };
 
   const handleGoHome = () => {
-    // BASE_URL keeps this working under the /portofolio_v5/ GitHub Pages path.
+    // BASE_URL keeps this working under the /Portfolio/ GitHub Pages path.
     window.location.href = import.meta.env.BASE_URL;
   };
 
