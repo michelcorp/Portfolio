@@ -35,7 +35,7 @@ This will:
    - **Folder**: `/ (root)`
 3. Click **Save**
 
-Your site will be available at: `https://yourusername.github.io/Portofolio_V5/`
+Your site will be available at: `https://michelcorp.github.io/Portfolio/`
 
 **Note:** Every time you make changes, just run `npm run deploy` again!
 
@@ -60,9 +60,9 @@ If your repository name is not your username (e.g., `username.github.io`), you n
 1. Open `vite.config.js`
 2. Uncomment and update the base path:
    ```javascript
-   base: process.env.NODE_ENV === 'production' ? '/Portofolio_V5/' : '/',
+   base: process.env.NODE_ENV === 'production' ? '/Portfolio/' : '/',
    ```
-   Replace `Portofolio_V5` with your actual repository name.
+   Replace `Portfolio` with your actual repository name. The path is case-sensitive.
 
 #### Step 3: Set Environment Variables (if needed)
 
@@ -89,7 +89,7 @@ git push origin main
 ```
 
 The GitHub Action will automatically build and deploy your site. Your site will be available at:
-- `https://yourusername.github.io/Portofolio_V5/` (if using subdirectory)
+- `https://michelcorp.github.io/Portfolio/` (if using subdirectory)
 - `https://yourusername.github.io/` (if repository is `username.github.io`)
 
 ---

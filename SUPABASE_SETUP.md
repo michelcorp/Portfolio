@@ -26,11 +26,11 @@ Migration `harden_portfolio_schema_and_storage` applies the following safeguards
 
 ## Deployment Notes
 
-- **GitHub Actions**: In **Settings → Pages**, set **Source** to **GitHub Actions** so every push to `main` builds with repository secrets and publishes to `https://michelcorp.github.io/portofolio_v5/`.
+- **GitHub Actions**: In **Settings → Pages**, set **Source** to **GitHub Actions** so every push to `main` builds with repository secrets and publishes to `https://michelcorp.github.io/Portfolio/`.
 - **Contact Form Email**: Messages submitted in `src/Pages/Contact.jsx` are sent via FormSubmit (`formsubmit.co`), not Supabase Auth/SMTP.
 
 ## Verification Checklist
 
 1. Replace the placeholder rows in `public.projects` and `public.certificates` (`REPLACE_WITH_YOUR_*`) with real portfolio data.
 2. Confirm `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set in GitHub Actions Secrets.
-3. Visit `https://michelcorp.github.io/portofolio_v5/` and confirm DevTools Console shows no Supabase configuration errors.
+3. Visit `https://michelcorp.github.io/Portfolio/` and confirm DevTools Console shows no Supabase configuration errors.
