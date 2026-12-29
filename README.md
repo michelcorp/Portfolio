@@ -2,7 +2,7 @@
 
 My engineering portfolio: projects, certificates and technical skills in mechanical engineering, simulation and automation.
 
-**Live site:** https://michelcorp.github.io/portofolio_v5/
+**Live site:** https://michelcorp.github.io/Portfolio/
 
 **GitHub:** https://github.com/michelcorp
 
@@ -26,8 +26,8 @@ This site started from the open-source Portofolio_V5 template by Eki Zulfar Rach
 ## Getting started
 
 ```bash
-git clone https://github.com/michelcorp/portofolio_v5.git
-cd portofolio_v5
+git clone https://github.com/michelcorp/Portfolio.git
+cd Portfolio
 npm install
 npm run dev
 ```
@@ -66,12 +66,12 @@ npm run preview
 
 Deployment to GitHub Pages runs from `.github/workflows/deploy.yml` on pushes to `main`. In the repository settings, set **Pages > Source** to **GitHub Actions** and add the repository secrets `VITE_SUPABASE_URL` and either `VITE_SUPABASE_PUBLISHABLE_KEY` or `VITE_SUPABASE_ANON_KEY`. See [DEPLOYMENT.md](DEPLOYMENT.md) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 
-The production base path is `/portofolio_v5/`. Direct links to project pages work through `public/404.html`, which redirects to the single-page app on GitHub Pages.
+The production base path is `/Portfolio/` (it is case-sensitive and must match the repository name). Direct links to project pages work through `public/404.html`, which redirects to the single-page app on GitHub Pages.
 
 ## Contact
 
 **Saint Michel Linus Nto Bessala**
 
-- Website: https://michelcorp.github.io/portofolio_v5/
+- Website: https://michelcorp.github.io/Portfolio/
 - GitHub: https://github.com/michelcorp
 - Email: bessalamicheal@gmail.com
